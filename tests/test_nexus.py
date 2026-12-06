@@ -25,7 +25,7 @@ def run(args, cwd=None, stdin=None, env=None):
     if env:
         e.update(env)
     return subprocess.run([sys.executable, str(CLI), *args], cwd=cwd, input=stdin,
-                          capture_output=True, text=True, env=e)
+                          capture_output=True, encoding="utf-8", env=e)
 
 
 def git(cwd, *args):
@@ -68,7 +68,7 @@ class TestInit(Base):
         for f in ("INDEX.md", "PROJECT.md", "STATE.md", "DECISIONS.md", "ISSUES.md",
                   "nexus.json", "bin/nexus.py", "decisions/_TEMPLATE.md", "modules/_TEMPLATE.md"):
             self.assertTrue((self.dir / ".nexus" / f).exists(), f)
-        cm = (self.dir / "CLAUDE.md").read_text()
+        cm = (self.dir / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn("<!-- NEXUS:BEGIN", cm)
         self.assertIn("@.nexus/STATE.md", cm)
         code, res = self.check()
@@ -77,7 +77,7 @@ class TestInit(Base):
 
     def test_french_templates(self):
         self.init(lang="fr")
-        state = (self.dir / ".nexus/STATE.md").read_text()
+        state = (self.dir / ".nexus/STATE.md").read_text(encoding="utf-8")
         self.assertIn("## Prochaine action", state)
         self.assertIn("Mis à jour : " + TODAY, state)
         r = run(["status", "--root", str(self.dir)])
@@ -88,17 +88,17 @@ class TestInit(Base):
         original = "# My rules\n\nUse tabs.\n"
         self.write("CLAUDE.md", original)
         self.init()
-        cm = (self.dir / "CLAUDE.md").read_text()
+        cm = (self.dir / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertTrue(cm.startswith(original.rstrip()))
         backups = list((self.dir / ".nexus/backups").rglob("CLAUDE.md"))
         self.assertEqual(len(backups), 1)
-        self.assertEqual(backups[0].read_text(), original)
+        self.assertEqual(backups[0].read_text(encoding="utf-8"), original)
 
     def test_dot_claude_claude_md_gets_relative_import(self):
         self.write(".claude/CLAUDE.md", "# rules\n")
         self.init()
         self.assertFalse((self.dir / "CLAUDE.md").exists())
-        self.assertIn("@../.nexus/STATE.md", (self.dir / ".claude/CLAUDE.md").read_text())
+        self.assertIn("@../.nexus/STATE.md", (self.dir / ".claude/CLAUDE.md").read_text(encoding="utf-8"))
         self.assertEqual(self.check()[0], 0)
 
     def test_settings_merge_keeps_existing_hooks_and_keys(self):
@@ -106,7 +106,7 @@ class TestInit(Base):
                     "hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "echo hi"}]}]}}
         self.write(".claude/settings.json", json.dumps(existing))
         self.init()
-        s = json.loads((self.dir / ".claude/settings.json").read_text())
+        s = json.loads((self.dir / ".claude/settings.json").read_text(encoding="utf-8"))
         self.assertEqual(s["permissions"], existing["permissions"])
         cmds = [h["command"] for g in s["hooks"]["SessionStart"] for h in g["hooks"]]
         self.assertIn("echo hi", cmds)
@@ -118,27 +118,27 @@ class TestInit(Base):
         self.write(".claude/settings.json", "{not json")
         r = self.init()
         self.assertIn("SKIPPED", r.stdout)
-        self.assertEqual((self.dir / ".claude/settings.json").read_text(), "{not json")
+        self.assertEqual((self.dir / ".claude/settings.json").read_text(encoding="utf-8"), "{not json")
 
     def test_idempotent_and_non_destructive_rerun(self):
         self.init("--one-liner", "first")
-        (self.dir / ".nexus/STATE.md").write_text("# custom state\n_Last updated: 2026-01-01_\n")
-        cm_before = (self.dir / "CLAUDE.md").read_text().replace("first", "customized one-liner")
-        (self.dir / "CLAUDE.md").write_text(cm_before)
-        settings_before = (self.dir / ".claude/settings.json").read_text()
+        (self.dir / ".nexus/STATE.md").write_text("# custom state\n_Last updated: 2026-01-01_\n", encoding="utf-8")
+        cm_before = (self.dir / "CLAUDE.md").read_text(encoding="utf-8").replace("first", "customized one-liner")
+        (self.dir / "CLAUDE.md").write_text(cm_before, encoding="utf-8")
+        settings_before = (self.dir / ".claude/settings.json").read_text(encoding="utf-8")
         r = self.init("--one-liner", "second")
         self.assertIn("kept existing", r.stdout)
-        self.assertEqual((self.dir / ".nexus/STATE.md").read_text(), "# custom state\n_Last updated: 2026-01-01_\n")
-        self.assertEqual((self.dir / "CLAUDE.md").read_text(), cm_before, "customized block must be kept")
-        self.assertEqual((self.dir / ".claude/settings.json").read_text(), settings_before, "no duplicate hooks")
+        self.assertEqual((self.dir / ".nexus/STATE.md").read_text(encoding="utf-8"), "# custom state\n_Last updated: 2026-01-01_\n")
+        self.assertEqual((self.dir / "CLAUDE.md").read_text(encoding="utf-8"), cm_before, "customized block must be kept")
+        self.assertEqual((self.dir / ".claude/settings.json").read_text(encoding="utf-8"), settings_before, "no duplicate hooks")
 
     def test_refresh_block_replaces_only_the_block(self):
         self.write("CLAUDE.md", "# Mine\n")
         self.init("--one-liner", "old")
-        text = (self.dir / "CLAUDE.md").read_text() + "\n## After\nkeep me\n"
-        (self.dir / "CLAUDE.md").write_text(text)
+        text = (self.dir / "CLAUDE.md").read_text(encoding="utf-8") + "\n## After\nkeep me\n"
+        (self.dir / "CLAUDE.md").write_text(text, encoding="utf-8")
         self.init("--one-liner", "new", "--refresh-block")
-        cm = (self.dir / "CLAUDE.md").read_text()
+        cm = (self.dir / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn("# Mine", cm)
         self.assertIn("keep me", cm)
         self.assertIn("new", cm)
@@ -146,7 +146,7 @@ class TestInit(Base):
 
     def test_stop_check_flag_and_no_hooks_flag(self):
         self.init("--stop-check")
-        self.assertIn("Stop", json.loads((self.dir / ".claude/settings.json").read_text())["hooks"])
+        self.assertIn("Stop", json.loads((self.dir / ".claude/settings.json").read_text(encoding="utf-8"))["hooks"])
         other = Path(tempfile.mkdtemp())
         try:
             run(["init", "--root", str(other), "--name", "X", "--no-hooks"])
@@ -173,7 +173,7 @@ class TestHooks(Base):
     def test_session_start_reports_pending_approvals_and_claims(self):
         self.init()
         st = self.dir / ".nexus/STATE.md"
-        st.write_text(st.read_text().replace("## Awaiting approval\n- _None._",
+        st.write_text(st.read_text(encoding="utf-8").replace("## Awaiting approval\n- _None._",
                                              "## Awaiting approval\n- D-0002: switch engine? asked " + TODAY))
         self.write(".nexus/modules/combat.md", "---\nid: combat\nstatus: active\nclaimed_by: s1\nclaimed_at: %s\n---\n# c\n" % TODAY)
         ctx = json.loads(self.hook("session-start", {"source": "startup"}).stdout)["hookSpecificOutput"]["additionalContext"]
@@ -224,7 +224,7 @@ class TestHooks(Base):
         self.init()
         run(["hook", "session-start"], stdin=json.dumps({"source": "compact", "cwd": str(self.dir)}),
             env={"NEXUS_DEBUG": "1"})
-        log = (self.dir / ".nexus/.cache/hooks.log").read_text()
+        log = (self.dir / ".nexus/.cache/hooks.log").read_text(encoding="utf-8")
         self.assertIn("session-start source=compact", log)
 
 
@@ -247,7 +247,7 @@ class TestCheck(Base):
 
     def index(self, *rows):
         p = self.dir / ".nexus/DECISIONS.md"
-        p.write_text(p.read_text() + "".join("| D-%04d | %s | x | accepted | global |\n" % (n, TODAY) for n in rows))
+        p.write_text(p.read_text(encoding="utf-8") + "".join("| D-%04d | %s | x | accepted | global |\n" % (n, TODAY) for n in rows))
 
     def test_decision_register_consistency(self):
         self.add_decision(1)
@@ -282,7 +282,7 @@ class TestCheck(Base):
 
     def test_broken_link_and_secret_detection(self):
         p = self.dir / ".nexus/INDEX.md"
-        p.write_text(p.read_text() + "\nSee [spec](../docs/missing.md).\n")
+        p.write_text(p.read_text(encoding="utf-8") + "\nSee [spec](../docs/missing.md).\n")
         self.write(".nexus/PROJECT.md", "# P\n_Last updated: %s_\napi_key = sk-abcdefghijklmnopqrstuvwxyz123\n" % TODAY)
         err = self.errors()
         self.assertIn("broken link", err)
@@ -294,7 +294,7 @@ class TestCheck(Base):
         self.assertIn("budget", self.warnings())
 
     def test_missing_block_and_core_file(self):
-        (self.dir / "CLAUDE.md").write_text("# nothing\n")
+        (self.dir / "CLAUDE.md").write_text("# nothing\n", encoding="utf-8")
         (self.dir / ".nexus/ISSUES.md").unlink()
         err = self.errors()
         self.assertIn("no NEXUS block", err)
@@ -303,7 +303,7 @@ class TestCheck(Base):
     def test_stale_state_vs_git(self):
         git(self.dir, "init", "-q")
         st = self.dir / ".nexus/STATE.md"
-        st.write_text(st.read_text().replace("Last updated: " + TODAY, "Last updated: 2020-01-01"))
+        st.write_text(st.read_text(encoding="utf-8").replace("Last updated: " + TODAY, "Last updated: 2020-01-01"))
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "x")
         self.assertIn("older than the last commit", self.warnings())
