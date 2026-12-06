@@ -17,7 +17,7 @@ Limits, stated honestly:
 ## Resume (new conversation, after a break, or `/nexus resume`)
 
 1. The state is already loaded. Read the pulse (git and staleness warnings) and the STATE "Handoff" section.
-2. If STATE is stale (older than the last commit, or uncommitted changes it does not mention): reconcile first. Read `git log` since the STATE date and `git status`, update STATE, say what you reconciled.
+2. If STATE is stale (older than the last commit, commits since STATE was last committed, or uncommitted changes it does not mention): reconcile first. Read `git log` since the STATE date and `git status`, update STATE, say what you reconciled.
 3. Read `PROJECT.md` if the next action is structural; read the relevant module sheet if the work is in a module.
 4. Check "Awaiting approval": do not act on pending items; remind the user if still undecided.
 5. Tell the user in 3 to 5 lines: where we are, what was last done, the next concrete action, and pending approvals. Then continue (or ask, if the next action needs a decision).

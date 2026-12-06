@@ -49,13 +49,14 @@ Avoid: empty placeholder folders "for later", duplicated information between doc
 3. The proposed tree, with one-line purposes.
 4. The first 3 to 5 steps of the roadmap.
 5. The structural decisions you will record (for example engine, stack, business model), each with its alternative.
+6. One question: enable the end-of-turn reminder (`--stop-check`)? It nudges you to update STATE when files changed and STATE did not, which is the main safeguard when sessions end without a handoff. Recommend it for git projects.
 Then **wait** for approval or changes. Small, obvious projects can be presented and approved in one exchange.
 
 ## D. Initialize (after approval)
 
 1. Scaffold the core:
    `python3 "${CLAUDE_SKILL_DIR}/scripts/nexus.py" init --root <project> --name "<Name>" --lang <fr|en> --one-liner "<one line>"`
-   Add `--stop-check` only if the user wants the end-of-turn nudge (see continuity.md § Hooks). If not a git repo, propose `git init` (the user decides).
+   Add `--stop-check` if the user accepted the end-of-turn reminder in C (see continuity.md § Hooks). If not a git repo, propose `git init` (the user decides).
 2. Create the approved domain folders and documents. Each document has a title, a "Last updated" line, a status if relevant, and real content: no lorem, no empty shells. A folder with nothing to put in it yet gets no file; it is listed in INDEX.md as "planned" instead.
 3. Fill `.nexus/PROJECT.md` from stages A and B (mark assumptions), `.nexus/INDEX.md` (tree with purposes, module table), and `.nexus/STATE.md` (phase, concrete next action, prioritized roadmap, "Recently done").
 4. Record the structural decisions validated in C as `D-0001…` (status `accepted`, "Approved by: user (date)"), one file each from `decisions/_TEMPLATE.md`, plus one row each in DECISIONS.md.
