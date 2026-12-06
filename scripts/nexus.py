@@ -83,7 +83,7 @@ def read(path):
 def git(root, *args):
     try:
         out = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                             text=True, timeout=5)
+                             encoding="utf-8", errors="replace", timeout=5)
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
@@ -629,15 +629,21 @@ def run_checks(root):
 
     # Settings / hooks
     s = read(root / ".claude" / "settings.json")
+    hooks_installed = False
     if s:
         try:
             json.loads(s)
-            if HOOK_MARK not in s:
+            hooks_installed = HOOK_MARK in s
+            if not hooks_installed:
                 W("NEXUS hooks are not installed in .claude/settings.json")
         except json.JSONDecodeError:
             E(".claude/settings.json is not valid JSON")
     if not (core / "bin" / "nexus.py").is_file():
-        E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        # Only the hooks hard-depend on the local copy; without them it is a convenience.
+        if hooks_installed:
+            E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        else:
+            W(".nexus/bin/nexus.py missing: run init again to install the local CLI")
     return errors, warnings
 
 
@@ -755,7 +761,19 @@ def cmd_hook(args):
 
 # --------------------------------------------------------------------------- main
 
+def _utf8_stdio():
+    """Speak UTF-8 on stdin/stdout/stderr whatever the platform's locale (cp1252 on
+    Windows), so non-ASCII output and hook JSON never fail to encode or decode."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
+    _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nexus", description="NEXUS project memory helper")
     ap.add_argument("--version", action="version", version="nexus " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
