@@ -83,7 +83,7 @@ def read(path):
 def git(root, *args):
     try:
         out = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                             text=True, timeout=5)
+                             encoding="utf-8", errors="replace", timeout=5)
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
@@ -206,6 +206,21 @@ class Project:
             return None
         d, rel, msg = out.split("|", 2)
         return parse_date(d), rel, msg
+
+    def commits_since_state(self):
+        """Commits that touched files outside .nexus/ since STATE.md was last committed.
+
+        Catches same-day drift that the date comparison misses. None when unknown
+        (no git, STATE.md never committed) or when STATE.md has uncommitted edits
+        (it is being updated right now)."""
+        rel = CORE_DIR + "/STATE.md"
+        if git(self.root, "status", "--porcelain", "--", rel):
+            return None
+        last = git(self.root, "log", "-1", "--format=%H", "--", rel)
+        if not last:
+            return None
+        out = git(self.root, "rev-list", "--count", last + "..HEAD", "--", ".", ":(exclude)" + CORE_DIR)
+        return int(out) if out and out.isdigit() else None
 
     def dirty_files(self):
         out = git(self.root, "status", "--porcelain", "--untracked-files=all")
@@ -422,6 +437,11 @@ def brief(p, full=True):
         lines.append("Git: " + ", ".join(parts))
         if lc and upd and lc[0] and lc[0] > upd:
             lines.append("WARNING: STATE.md is older than the last commit; verify it and update it before new work.")
+        else:
+            n = p.commits_since_state()
+            if n:
+                lines.append("WARNING: %d commit(s) outside .nexus/ since STATE.md was last committed; "
+                             "verify it and update it before new work." % n)
     elif upd and (dt.date.today() - upd).days > 14:
         lines.append("Note: STATE.md not updated for %d days; confirm it is still accurate." % (dt.date.today() - upd).days)
     return lines
@@ -483,6 +503,10 @@ def run_checks(root):
         lc = p.last_commit()
         if lc and p.updated() and lc[0] > p.updated():
             W("STATE.md (updated %s) is older than the last commit (%s)" % (p.updated(), lc[0]))
+        else:
+            n = p.commits_since_state()
+            if n:
+                W("STATE.md not updated in the last %d commit(s) that changed the project" % n)
 
     # Decisions: index <-> files, statuses, supersession targets, duplicates.
     idx = read(core / "DECISIONS.md")
@@ -502,6 +526,7 @@ def run_checks(root):
         E("DECISIONS.md lists D-%s but .nexus/decisions/D-%s-*.md does not exist" % (i, i))
     for i in sorted(set(files) - listed):
         E("decision file %s is not listed in DECISIONS.md" % files[i].name)
+    file_status = {}
     for i, f in files.items():
         body = read(f)
         m = re.search(r"(?im)^\s*[-*]?\s*\**(status|statut)\**\s*:\s*\**\s*([a-zéè]+)", body)
@@ -512,6 +537,7 @@ def run_checks(root):
         st = {"proposée": "proposed", "proposee": "proposed", "acceptée": "accepted", "acceptee": "accepted",
               "remplacée": "superseded", "remplacee": "superseded", "rejetée": "rejected",
               "rejetee": "rejected", "obsolète": "deprecated"}.get(st, st)
+        file_status[i] = st
         if st not in DECISION_STATUSES:
             W("%s: unknown status '%s'" % (f.name, m.group(2)))
         if st == "superseded":
@@ -520,6 +546,21 @@ def run_checks(root):
                 E("%s is superseded but names no successor (D-XXXX)" % f.name)
             elif sm.group(1) not in files:
                 E("%s is superseded by D-%s, which does not exist" % (f.name, sm.group(1)))
+
+    # Register row status vs decision file status; proposed decisions vs STATE "Awaiting approval".
+    row_status = {}
+    for line in idx.splitlines():
+        cells = [c.strip().strip("`*") for c in line.strip().strip("|").split("|")]
+        rm = re.fullmatch(r"D-(\d{4})", cells[0]) if cells else None
+        if rm and len(cells) >= 4:
+            row_status[rm.group(1)] = cells[3].split()[0].lower() if cells[3] else ""
+    awaiting = "\n".join(p.approvals())
+    for i, st in file_status.items():
+        rs = row_status.get(i)
+        if rs and rs in DECISION_STATUSES and rs != st:
+            W("D-%s: status '%s' in DECISIONS.md but '%s' in %s" % (i, rs, st, files[i].name))
+        if st == "proposed" and ("D-" + i) not in awaiting:
+            W("D-%s is proposed but not listed under 'Awaiting approval' in STATE.md" % i)
 
     # Modules: frontmatter, statuses, dependencies, interface versions, cycles, claims.
     mods = p.modules()
@@ -588,15 +629,21 @@ def run_checks(root):
 
     # Settings / hooks
     s = read(root / ".claude" / "settings.json")
+    hooks_installed = False
     if s:
         try:
             json.loads(s)
-            if HOOK_MARK not in s:
+            hooks_installed = HOOK_MARK in s
+            if not hooks_installed:
                 W("NEXUS hooks are not installed in .claude/settings.json")
         except json.JSONDecodeError:
             E(".claude/settings.json is not valid JSON")
     if not (core / "bin" / "nexus.py").is_file():
-        E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        # Only the hooks hard-depend on the local copy; without them it is a convenience.
+        if hooks_installed:
+            E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        else:
+            W(".nexus/bin/nexus.py missing: run init again to install the local CLI")
     return errors, warnings
 
 
@@ -714,7 +761,19 @@ def cmd_hook(args):
 
 # --------------------------------------------------------------------------- main
 
+def _utf8_stdio():
+    """Speak UTF-8 on stdin/stdout/stderr whatever the platform's locale (cp1252 on
+    Windows), so non-ASCII output and hook JSON never fail to encode or decode."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
+    _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nexus", description="NEXUS project memory helper")
     ap.add_argument("--version", action="version", version="nexus " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)

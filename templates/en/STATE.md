@@ -23,7 +23,7 @@ _Last updated: {{date}} · Phase: initialization_
 - {{date}}: NEXUS structure created.
 
 ## Last verified progress
-- {{date}}: `nexus.py check` passes with no errors.
+- _Nothing verified yet._
 
 ## Handoff
 <!-- Rewritten at the end of each session: where work stopped, what is half-done, traps to know about. -->

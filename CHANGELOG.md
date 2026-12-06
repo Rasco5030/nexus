@@ -2,6 +2,15 @@
 
 All notable changes to NEXUS. Format: [Keep a Changelog](https://keepachangelog.com/), versions: SemVer.
 
+## [Unreleased]
+### Added
+- Staleness: the pulse, `status` and `check` now count commits outside `.nexus/` since STATE.md was last committed, so same-day drift is caught (the date comparison alone missed it).
+- `check` warns when a decision's status differs between DECISIONS.md and its file, and when a `proposed` decision is missing from STATE "Awaiting approval".
+### Changed
+- Init asks whether to enable the end-of-turn reminder (`--stop-check`) instead of leaving it unmentioned.
+- New STATE.md no longer claims "`nexus.py check` passes" before anything was verified.
+- DECISIONS.md wording: an accepted decision's content is never rewritten; only its status line changes when superseded.
+
 ## [1.0.0] - 2026-12-05
 ### Added
 - Skill `nexus` with eight modes (init, adopt, status, resume, update, audit, handoff, evolve) and natural-language routing.
