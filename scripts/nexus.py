@@ -83,7 +83,7 @@ def read(path):
 def git(root, *args):
     try:
         out = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                             text=True, timeout=5)
+                             encoding="utf-8", errors="replace", timeout=5)
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
@@ -714,7 +714,19 @@ def cmd_hook(args):
 
 # --------------------------------------------------------------------------- main
 
+def _utf8_stdio():
+    """Speak UTF-8 on stdin/stdout/stderr whatever the platform's locale (cp1252 on
+    Windows), so non-ASCII output and hook JSON never fail to encode or decode."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
+    _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nexus", description="NEXUS project memory helper")
     ap.add_argument("--version", action="version", version="nexus " + VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
