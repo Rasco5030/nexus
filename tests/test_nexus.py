@@ -320,6 +320,25 @@ class TestCheck(Base):
                            cwd=self.dir / "src/deep", capture_output=True, text=True)
         self.assertIn("[NEXUS] Demo", r.stdout)
 
+    def test_missing_local_cli_is_an_error_only_when_hooks_use_it(self):
+        (self.dir / ".nexus/bin/nexus.py").unlink()
+        self.assertIn(".nexus/bin/nexus.py missing (hooks will fail)", self.errors())
+        (self.dir / ".claude/settings.json").unlink()
+        self.assertEqual(self.errors(), "")
+        self.assertIn(".nexus/bin/nexus.py missing", self.warnings())
+
+
+# --------------------------------------------------------------------------- examples
+
+class TestExamples(unittest.TestCase):
+    def test_examples_pass_check(self):
+        examples = [d for d in (REPO / "examples").iterdir() if (d / ".nexus").is_dir()]
+        self.assertTrue(examples)
+        for ex in examples:
+            with self.subTest(example=ex.name):
+                r = run(["check", "--root", str(ex)])
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -588,15 +588,21 @@ def run_checks(root):
 
     # Settings / hooks
     s = read(root / ".claude" / "settings.json")
+    hooks_installed = False
     if s:
         try:
             json.loads(s)
-            if HOOK_MARK not in s:
+            hooks_installed = HOOK_MARK in s
+            if not hooks_installed:
                 W("NEXUS hooks are not installed in .claude/settings.json")
         except json.JSONDecodeError:
             E(".claude/settings.json is not valid JSON")
     if not (core / "bin" / "nexus.py").is_file():
-        E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        # Only the hooks hard-depend on the local copy; without them it is a convenience.
+        if hooks_installed:
+            E(".nexus/bin/nexus.py missing (hooks will fail): run init again")
+        else:
+            W(".nexus/bin/nexus.py missing: run init again to install the local CLI")
     return errors, warnings
 
 
