@@ -174,7 +174,7 @@ class TestHooks(Base):
         self.init()
         st = self.dir / ".nexus/STATE.md"
         st.write_text(st.read_text(encoding="utf-8").replace("## Awaiting approval\n- _None._",
-                                             "## Awaiting approval\n- D-0002: switch engine? asked " + TODAY))
+                                             "## Awaiting approval\n- D-0002: switch engine? asked " + TODAY), encoding="utf-8")
         self.write(".nexus/modules/combat.md", "---\nid: combat\nstatus: active\nclaimed_by: s1\nclaimed_at: %s\n---\n# c\n" % TODAY)
         ctx = json.loads(self.hook("session-start", {"source": "startup"}).stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("Awaiting user approval (1)", ctx)
@@ -247,7 +247,7 @@ class TestCheck(Base):
 
     def index(self, *rows):
         p = self.dir / ".nexus/DECISIONS.md"
-        p.write_text(p.read_text(encoding="utf-8") + "".join("| D-%04d | %s | x | accepted | global |\n" % (n, TODAY) for n in rows))
+        p.write_text(p.read_text(encoding="utf-8") + "".join("| D-%04d | %s | x | accepted | global |\n" % (n, TODAY) for n in rows), encoding="utf-8")
 
     def test_decision_register_consistency(self):
         self.add_decision(1)
@@ -282,7 +282,7 @@ class TestCheck(Base):
 
     def test_broken_link_and_secret_detection(self):
         p = self.dir / ".nexus/INDEX.md"
-        p.write_text(p.read_text(encoding="utf-8") + "\nSee [spec](../docs/missing.md).\n")
+        p.write_text(p.read_text(encoding="utf-8") + "\nSee [spec](../docs/missing.md).\n", encoding="utf-8")
         self.write(".nexus/PROJECT.md", "# P\n_Last updated: %s_\napi_key = sk-abcdefghijklmnopqrstuvwxyz123\n" % TODAY)
         err = self.errors()
         self.assertIn("broken link", err)
@@ -303,7 +303,7 @@ class TestCheck(Base):
     def test_stale_state_vs_git(self):
         git(self.dir, "init", "-q")
         st = self.dir / ".nexus/STATE.md"
-        st.write_text(st.read_text(encoding="utf-8").replace("Last updated: " + TODAY, "Last updated: 2020-01-01"))
+        st.write_text(st.read_text(encoding="utf-8").replace("Last updated: " + TODAY, "Last updated: 2020-01-01"), encoding="utf-8")
         git(self.dir, "add", "-A")
         git(self.dir, "commit", "-qm", "x")
         self.assertIn("older than the last commit", self.warnings())
@@ -312,12 +312,12 @@ class TestCheck(Base):
 
     def test_project_copy_of_cli_works_standalone(self):
         r = subprocess.run([sys.executable, str(self.dir / ".nexus/bin/nexus.py"), "check"],
-                           cwd=self.dir, capture_output=True, text=True)
+                           cwd=self.dir, capture_output=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         # root discovery from a subdirectory
         (self.dir / "src/deep").mkdir(parents=True)
         r = subprocess.run([sys.executable, str(self.dir / ".nexus/bin/nexus.py"), "status", "--short"],
-                           cwd=self.dir / "src/deep", capture_output=True, text=True)
+                           cwd=self.dir / "src/deep", capture_output=True, encoding="utf-8")
         self.assertIn("[NEXUS] Demo", r.stdout)
 
 

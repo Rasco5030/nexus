@@ -83,7 +83,7 @@ def read(path):
 def git(root, *args):
     try:
         out = subprocess.run(["git", "-C", str(root), *args], capture_output=True,
-                             text=True, timeout=5)
+                             encoding="utf-8", errors="replace", timeout=5)
         return out.stdout.strip() if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
