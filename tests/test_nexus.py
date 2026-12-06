@@ -310,6 +310,30 @@ class TestCheck(Base):
         status = run(["status", "--root", str(self.dir)]).stdout
         self.assertIn("WARNING: STATE.md is older than the last commit", status)
 
+    def test_same_day_drift_detected_by_commit_count(self):
+        git(self.dir, "init", "-q")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-qm", "init")
+        self.write("src/app.py", "print(1)\n")
+        git(self.dir, "add", "-A")
+        git(self.dir, "commit", "-qm", "work")
+        self.assertIn("not updated in the last 1 commit(s)", self.warnings())
+        self.assertIn("1 commit(s) outside .nexus/", run(["status", "--root", str(self.dir)]).stdout)
+        st = self.dir / ".nexus/STATE.md"
+        st.write_text(st.read_text() + "\n- updated\n")
+        self.assertNotIn("commit(s)", self.warnings())  # STATE being updated: no nag
+
+    def test_register_status_and_pending_approval_consistency(self):
+        self.add_decision(1, "proposed")
+        self.index(1)  # register row says accepted
+        w = self.warnings()
+        self.assertIn("status 'accepted' in DECISIONS.md but 'proposed'", w)
+        self.assertIn("D-0001 is proposed but not listed under 'Awaiting approval'", w)
+        st = self.dir / ".nexus/STATE.md"
+        st.write_text(st.read_text().replace("## Awaiting approval\n- _None._",
+                                             "## Awaiting approval\n- D-0001: engine?"))
+        self.assertNotIn("Awaiting approval", self.warnings())
+
     def test_project_copy_of_cli_works_standalone(self):
         r = subprocess.run([sys.executable, str(self.dir / ".nexus/bin/nexus.py"), "check"],
                            cwd=self.dir, capture_output=True, text=True)

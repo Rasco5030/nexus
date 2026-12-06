@@ -23,7 +23,7 @@ _Mis à jour : {{date}} · Phase : initialisation_
 - {{date}} : structure NEXUS créée.
 
 ## Dernière progression vérifiée
-- {{date}} : `nexus.py check` sans erreur.
+- _Rien de vérifié pour l'instant._
 
 ## Passation
 <!-- Réécrite à chaque fin de session : où on s'est arrêté, ce qui est à moitié fait, les pièges à connaître. -->
