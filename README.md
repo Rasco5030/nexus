@@ -1,10 +1,25 @@
 # NEXUS · Project Intelligence System
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](scripts/nexus.py)
+[![Claude Code skill](https://img.shields.io/badge/Claude%20Code-skill-d97757.svg)](https://docs.claude.com/en/docs/claude-code/skills)
+[![Version](https://img.shields.io/github/v/tag/Rasco5030/nexus?label=version)](CHANGELOG.md)
+
 **A Claude Code skill that designs, organizes and remembers your projects across sessions.**
 
 NEXUS turns Claude Code into a project director for any kind of project: a video game, a SaaS app, a website, a business launch, a research study, a creative work, an automation system. It works out the organization the project actually needs, creates it, and keeps a **persistent, file-based memory**. You can close a conversation, open a new one weeks later, and pick up exactly where you left off without re-explaining anything.
 
 > Organization, persistent memory, intelligent autonomy, human control over important decisions.
+
+### Quick start
+
+```bash
+git clone https://github.com/Rasco5030/nexus.git ~/.claude/skills/nexus
+cd your-project && claude
+> /nexus A booking app for a small yoga studio: classes, waitlist, Stripe payments.
+```
+
+NEXUS asks a few questions, proposes an architecture, and creates it once you approve. From then on, every new session starts already knowing where the project stands. Guide en français : [docs/fr/DEMARRAGE.md](docs/fr/DEMARRAGE.md).
 
 ## Who is it for
 
@@ -31,6 +46,19 @@ Anyone who runs long projects with Claude Code and is tired of:
 2. **Initialize** a project with `/nexus` and describe it in your own words. NEXUS asks only the questions that change the structure, analyzes domains, modules, dependencies and risks, and proposes an architecture. **You approve it**, then it creates it.
 3. **Work normally.** The project's own `CLAUDE.md` carries the NEXUS rules and imports the live state, so every new session starts informed, **without invoking the skill**. Claude updates the memory as work happens.
 4. Use `/nexus` again only for heavier operations: audit, architecture changes, a session handoff, adopting an existing project.
+
+### See it in action
+
+This is what Claude receives automatically at the start of a new session in [`examples/freelance-invoicing-app`](examples/freelance-invoicing-app), a project NEXUS set up from a five-line brief (in French) during the end-to-end tests. Nobody had to re-explain anything:
+
+```text
+[NEXUS] Freelance Facturation · phase: cadrage terminé, développement non commencé · STATE.md updated: 2026-12-06 (today)
+Awaiting user approval (1): do not act on these until the user decides.
+  - D-0008 : quels fournisseurs payants (serveur, e-mail, sauvegardes, domaine) et quand ? Demandé le 2026-12-06.
+Git: branch master, 9 uncommitted file(s) outside .nexus, no commits yet
+```
+
+Browse that example to see the full memory NEXUS writes: [`STATE.md`](examples/freelance-invoicing-app/.nexus/STATE.md), the [decision register](examples/freelance-invoicing-app/.nexus/DECISIONS.md) and its [decision sheets](examples/freelance-invoicing-app/.nexus/decisions), and the [module contracts](examples/freelance-invoicing-app/.nexus/modules).
 
 ### What NEXUS creates in a project
 
@@ -84,6 +112,11 @@ git clone https://github.com/Rasco5030/nexus.git ~/.claude/skills/nexus
 
 Or, from a clone somewhere else: `./install.sh` (creates a symlink at `~/.claude/skills/nexus`).
 Check it: in Claude Code, type `/nexus`. It should answer that no NEXUS project was found and offer to start one.
+The CLI works on its own too: `python3 ~/.claude/skills/nexus/scripts/nexus.py --version` prints `nexus 1.0.0`.
+
+**Update:** `git -C ~/.claude/skills/nexus pull`. Projects keep their own copy of the CLI in `.nexus/bin/`; to refresh it, run `python3 ~/.claude/skills/nexus/scripts/nexus.py init --name "<project name>"` again in the project. Init is non-destructive: existing memory files are kept.
+
+**Uninstall:** `rm -rf ~/.claude/skills/nexus` (or remove the symlink). Initialized projects keep working: their memory, CLAUDE.md block and hooks do not depend on the skill.
 
 ## Usage
 
